@@ -1,0 +1,109 @@
+name: Build NetDiag (Android + Linux x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'linux/**'
+      - 'server.py'
+      - 'native_app.py'
+      - '.github/workflows/build-platforms.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x64:
+    name: Build Linux x64 deb
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pyqt5 python3-venv dpkg-dev
+
+      - name: Create virtualenv and install PyInstaller
+        run: |
+          python3 -m venv --system-site-packages venv
+          venv/bin/pip install --quiet pyinstaller
+
+      - name: PyInstaller onefile build
+        run: |
+          venv/bin/pyinstaller --noconfirm --clean --noconsole --onefile \
+            --name NetDiag --add-data "app.ico:." native_app.py
+
+      - name: Build amd64 deb package
+        run: bash linux/build_deb_x64.sh
+
+      - name: Verify deb package
+        run: |
+          sudo apt-get install -y -qq ./netdiag_1.0.0_amd64.deb
+          dpkg -l netdiag | tail -1
+          file /opt/netdiag/NetDiag | cut -c1-100
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-deb
+          path: netdiag_1.0.0_amd64.deb
+          if-no-files-found: error
+
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+
+      - name: Configure Android SDK
+        run: |
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
+          cat android/local.properties
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          ls -lh android/app/build/outputs/apk/release/app-release.apk
+          cp android/app/build/outputs/apk/release/app-release.apk NetDiag-android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: NetDiag-android.apk
+          if-no-files-found: error
+
+  publish:
+    name: Upload to GitHub Release
+    needs: [linux-x64, android]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List artifacts
+        run: ls -lh artifacts/
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v1.0.0 artifacts/netdiag_1.0.0_amd64.deb --clobber
+          gh release upload v1.0.0 artifacts/NetDiag-android.apk --clobber
+          echo "=== Release assets ==="
+          gh release view v1.0.0 --json assets --jq '.assets[].name'
