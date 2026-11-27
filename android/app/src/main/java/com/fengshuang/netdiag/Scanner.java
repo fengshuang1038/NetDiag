@@ -446,7 +446,7 @@ final class Scanner {
         for (int ttl = 1; ttl <= maxHops; ttl++) {
             List<String> cmd = Arrays.asList("/system/bin/ping", "-c", "1", "-t", String.valueOf(ttl),
                     "-W", String.valueOf(Math.max(1, (int) Math.ceil(timeout))), "-n", resolved);
-            String output = runCommand(cmd, timeout + 3);
+            String output = runCommand(cmd, (int) Math.ceil(timeout + 3));
             raw.append("[").append(ttl).append("] ").append(output.replace('\n', ' ').trim()).append('\n');
             Matcher m = RE_FROM.matcher(output);
             List<String> ips = new ArrayList<>();
