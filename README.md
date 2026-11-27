@@ -79,3 +79,28 @@ sudo dpkg -i netdiag_1.0.0_arm64.deb
 ```
 
 安装内容：`/opt/netdiag/NetDiag` 主程序、`/usr/bin/netdiag` 命令行入口、应用菜单与图标。卸载：`sudo apt remove netdiag`。
+
+## Android 版
+
+Release 中的 `NetDiag-android.apk` 适用于 **Android 7.0+**（API 24），无需 root：
+
+- 复用桌面版界面（WebView），扫描由 Java 原生引擎执行
+- 支持 IP 存活扫描、端口扫描、路由追踪、大包 Ping、长 Ping 检测五个功能
+- 已签名（APK Signature Scheme v2/v3），下载后直接安装即可
+
+若系统提示「未知来源」，请在设置中允许安装未知应用。
+
+## Linux x64（amd64）版
+
+`netdiag_1.0.0_amd64.deb` 适用于 Ubuntu 22.04+ / Debian 12+ 的 x86_64 机器：
+
+```bash
+sudo dpkg -i netdiag_1.0.0_amd64.deb
+sudo apt -f install   # 如提示缺少依赖
+```
+
+安装后终端运行 `netdiag`，或在应用菜单搜索「NetDiag」。卸载：`sudo apt remove netdiag`。
+
+## 自动构建
+
+`.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并上传到 Release v1.0.0。源码中的 `android/` 与 `linux/` 目录包含完整构建配置。
