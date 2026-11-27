@@ -1,0 +1,10 @@
+# Build artifacts
+build/
+dist/
+__pycache__/
+*.pyc
+# Local test files
+selftest_result.json
+selftest_window.png
+check.png
+icon_preview.png
