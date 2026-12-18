@@ -36,6 +36,10 @@ else:
     BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
+# Linux/Xwayland 下无边框 + 透明背景会把圆角外区域渲染成黑色（黑框），
+# 因此 Linux 平台改用普通不透明窗口 + 系统标题栏。
+IS_LINUX = sys.platform.startswith("linux")
+
 import server  # noqa: E402  复用扫描逻辑
 
 
@@ -467,8 +471,13 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("NetDiag 网络诊断工具")
         self.setMinimumSize(1024, 700)
         self.resize(1200, 840)
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowSystemMenuHint)
-        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        if IS_LINUX:
+            # 保留自绘标题栏但使用不透明窗口，避免 Xwayland 下透明区域渲染为黑框
+            self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowSystemMenuHint)
+            self.setAttribute(Qt.WA_TranslucentBackground, False)
+        else:
+            self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowSystemMenuHint)
+            self.setAttribute(Qt.WA_TranslucentBackground, True)
         icon_path = BASE_DIR / "app.ico"
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
@@ -482,7 +491,7 @@ class MainWindow(QMainWindow):
         check = (BASE_DIR / "check.png").as_posix().replace("\\", "/")
         style = """
             QWidget { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; font-size: 10pt; color: #1B1B1B; }
-            QWidget#central { background: transparent; }
+            QWidget#central { background: #FFFFFF; }
             QFrame#container { background: #F3F3F3; border: 1px solid #DFDFDF; border-radius: 10px; }
             QFrame#container[maximized="true"] { border: none; border-radius: 0px; }
 
@@ -568,18 +577,21 @@ class MainWindow(QMainWindow):
         central.setObjectName("central")
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(14, 14, 14, 14)
+        # Linux 下不留透明边距，避免 Xwayland 把边距渲染成黑框
+        root.setContentsMargins(0, 0, 0, 0) if IS_LINUX else root.setContentsMargins(14, 14, 14, 14)
         root.setSpacing(0)
 
         self.container = QFrame()
         self.container.setObjectName("container")
         root.addWidget(self.container)
 
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(22)
-        shadow.setColor(QColor(0, 0, 0, 45))
-        shadow.setOffset(0, 3)
-        self.container.setGraphicsEffect(shadow)
+        if not IS_LINUX:
+            # 阴影依赖透明边距，Linux 下会导致黑框，故禁用
+            shadow = QGraphicsDropShadowEffect(self)
+            shadow.setBlurRadius(22)
+            shadow.setColor(QColor(0, 0, 0, 45))
+            shadow.setOffset(0, 3)
+            self.container.setGraphicsEffect(shadow)
 
         cl = QVBoxLayout(self.container)
         cl.setContentsMargins(0, 0, 0, 0)
