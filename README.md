@@ -92,15 +92,20 @@ Release 中的 `NetDiag-android.apk` 适用于 **Android 7.0+**（API 24），�
 
 ## Linux x64（amd64）版
 
-`netdiag_1.0.0_amd64.deb` 适用于 Ubuntu 22.04+ / Debian 12+ 的 x86_64 机器：
+`netdiag_1.0.1_amd64.deb` 适用于 Ubuntu 22.04+ / Debian 12+ 的 x86_64 机器：
 
 ```bash
-sudo dpkg -i netdiag_1.0.0_amd64.deb
+sudo dpkg -i netdiag_1.0.1_amd64.deb
 sudo apt -f install   # 如提示缺少依赖
 ```
 
 安装后终端运行 `netdiag`，或在应用菜单搜索「NetDiag」。卸载：`sudo apt remove netdiag`。
 
+## v1.0.1 更新（2026-12-18）
+
+- 修复 Linux/Xwayland（GNOME Wayland 会话）桌面下窗口出现**黑框**的问题：Linux 平台改用不透明窗口、零透明边距、禁用依赖透明区的阴影特效，保留自绘标题栏。Windows / Android 版不受影响。
+- Linux x64 安装包升级为 `netdiag_1.0.1_amd64.deb`。
+
 ## 自动构建
 
-`.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并上传到 Release v1.0.0。源码中的 `android/` 与 `linux/` 目录包含完整构建配置。
+`.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并上传到 Release v1.0.1。源码中的 `android/` 与 `linux/` 目录包含完整构建配置。
