@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/linux/debbuild"
-OUT="$ROOT/netdiag_1.0.0_amd64.deb"
+OUT="$ROOT/netdiag_1.0.1_amd64.deb"
 cd "$ROOT"
 
 rm -rf "$BUILD"
@@ -44,7 +44,7 @@ EOF
 
 cat > "$BUILD/DEBIAN/control" <<'EOF'
 Package: netdiag
-Version: 1.0.0
+Version: 1.0.1
 Section: net
 Priority: optional
 Architecture: amd64
@@ -53,6 +53,7 @@ Maintainer: NetDiag <960637311@qq.com>
 Description: Graphical network diagnostic tool (x86_64)
  IP alive scan, TCP port scan, traceroute, large-packet ping and long-ping
  monitor with a Win11-style PyQt5 interface. Runs standalone without Python.
+ v1.0.1: fix black frame on Xwayland/Linux desktop.
 EOF
 
 cat > "$BUILD/DEBIAN/postinst" <<'EOF'
