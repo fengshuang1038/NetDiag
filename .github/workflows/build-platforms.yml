@@ -41,14 +41,14 @@ jobs:
 
       - name: Verify deb package
         run: |
-          sudo apt-get install -y -qq ./netdiag_1.0.0_amd64.deb
+          sudo apt-get install -y -qq ./netdiag_1.0.1_amd64.deb
           dpkg -l netdiag | tail -1
           file /opt/netdiag/NetDiag | cut -c1-100
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-deb
-          path: netdiag_1.0.0_amd64.deb
+          path: netdiag_1.0.1_amd64.deb
           if-no-files-found: error
 
   android:
@@ -104,7 +104,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload v1.0.0 artifacts/netdiag_1.0.0_amd64.deb --clobber
-          gh release upload v1.0.0 artifacts/NetDiag-android.apk --clobber
+          gh release view v1.0.1 >/dev/null 2>&1 || \
+            gh release create v1.0.1 --title "NetDiag v1.0.1" --target main \
+              --notes "NetDiag v1.0.1: fix black frame on Linux/Xwayland desktop."
+          gh release upload v1.0.1 artifacts/netdiag_1.0.1_amd64.deb --clobber
+          gh release upload v1.0.1 artifacts/NetDiag-android.apk --clobber
           echo "=== Release assets ==="
-          gh release view v1.0.0 --json assets --jq '.assets[].name'
+          gh release view v1.0.1 --json assets --jq '.assets[].name'
