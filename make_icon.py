@@ -189,7 +189,7 @@ def save_android_icons():
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
         '    <background android:drawable="@color/ic_launcher_background"/>\n'
-        '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+        '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
         '</adaptive-icon>\n'
     )
     (anydpi / "ic_launcher.xml").write_text(xml, encoding="utf-8")
