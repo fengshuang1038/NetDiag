@@ -104,6 +104,13 @@ sudo apt -f install   # 如提示缺少依赖
 
 安装后终端运行 `netdiag`，或在应用菜单搜索「NetDiag」。卸载：`sudo apt remove netdiag`。
 
+## v1.0.1 更新
+
+- 修复 Linux/Xwayland（GNOME Wayland 会话）桌面下窗口出现**黑框**的问题：Linux 平台改用不透明窗口、零透明边距、禁用依赖透明区的阴影特效，保留自绘标题栏。Windows / Android 版不受影响。
+- 所有平台发行包内统一标注版本号 `1.0.1`。
+- 重新设计优化图标（Win11 Fluent 风格渐变、扫描波纹、多尺寸与 Android 自适应图标）。
+- 修复 Android 版因端口服务映射数组越界导致的 `ExceptionInInitializerError` 崩溃。
+
 ## 自动构建
 
 `.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并上传到 Release v1.0.1。源码中的 `android/`、`linux/` 与 `linux_icons/` 目录包含完整构建配置与图标资源。

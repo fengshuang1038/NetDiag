@@ -52,6 +52,7 @@ Maintainer: NetDiag <960637311@qq.com>
 Description: Graphical network diagnostic tool v${VER} (x86_64)
  IP alive scan, TCP port scan, traceroute, large-packet ping and long-ping
  monitor with a Win11-style PyQt5 interface. Runs standalone without Python.
+ v1.0.1: fix black frame on Xwayland/Linux desktop.
 EOF
 
 cat > "$BUILD/DEBIAN/postinst" <<'EOF'
