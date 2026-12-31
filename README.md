@@ -2,7 +2,9 @@
 
 **当前版本：v1.0.1**（Windows / Linux x64 / Linux ARM64 / Android 四平台发行包均内置版本号）
 
-**纯原生 Qt 桌面软件**，包含 IP 存活扫描、端口扫描、路由追踪三大功能。双击即打开应用窗口，不依赖任何浏览器内核，**兼容旧版 Windows 10**。界面采用 **Windows 11 Fluent 风格**：圆角无边框窗口、自绘标题栏、左侧导航栏、卡片式布局、Segoe UI 字体与系统蓝色强调色。
+**纯原生 Qt 桌面软件**，包含 IP 存活扫描、端口扫描、路由追踪、大包 Ping 检测、长 Ping 存活检测五大功能。双击即打开应用窗口，不依赖任何浏览器内核，**兼容旧版 Windows 10**。界面采用 **Windows 11 Fluent 风格**：圆角无边框窗口、自绘标题栏、左侧导航栏、卡片式布局、Segoe UI 字体与系统蓝色强调色。
+
+图标采用「雷达核心」设计：超椭圆圆角方形底板 + 亮蓝→深蓝渐变与青色柔光，主体为白色网络三角拓扑（青色发光核心）与带高亮扫描段的雷达环，贴合网络探测主题；小尺寸自动简化，Android 8+ 使用渐变背景 + 透明前景的自适应图标。
 
 > 请仅对你有权测试的网络或主机使用本工具。
 
@@ -57,9 +59,23 @@ python native_app.py
 - `native_app.py` — 原生 Qt 界面入口（含 Win11 风格导航、指标胶囊、停止控制）
 - `server.py` — 扫描与指纹识别逻辑
 - `app.ico` / `icon_preview.png` / `linux_icons/` — 各平台软件图标及预览
-- `make_icon.py` / `VERSION` / `version.txt` — 图标生成脚本 / 统一版本号 / Windows exe 版本资源
+- `make_icon.py` — 全套图标生成脚本（需 Pillow + NumPy），输出 `app.ico`、`linux_icons/`、Android 各密度与自适应图标
+- `VERSION` / `version.txt` — 统一版本号 / Windows exe 版本资源
 - `build_windows.bat` / `start.bat` — 打包脚本 / 源码启动脚本
-- `desktop.py` / `index.html` — 旧版（WebView 方案）源码，保留备查，不再用于打包
+- `linux/build_deb_x64.sh` — Linux x64 deb 构建脚本（GitHub Actions 调用）
+- `android/` — Android 工程（WebView 界面 + Java 原生扫描引擎 + 资源）
+- `.github/workflows/build-platforms.yml` — 自动构建 Android APK 与 Linux x64 deb 并发布到 Release
+- `README.md` / `TROUBLESHOOTING.md` — 使用说明 / 排坑说明
+- `desktop.py` / `index.html` — 旧版（WebView 方案）桌面源码，保留备查；Android 工程内使用同源 `assets/index.html`
+
+## 生成 / 更换图标
+
+```bash
+pip install pillow numpy
+python make_icon.py
+```
+
+一次生成全部平台资源：`app.ico`（Windows 多尺寸）、`icon_preview.png`（512px 预览）、`linux_icons/netdiag-{48,64,128,256}.png`、Android 的 `mipmap-*dpi/ic_launcher.png` 与自适应图标（`drawable/ic_launcher_foreground.png` + `drawable/ic_launcher_background.xml`）。改完图标后按平台重新打包才会生效，更多图标相关排坑见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 
 ## Linux（ARM64）打包与安装
 
@@ -93,6 +109,15 @@ Release 中的 `NetDiag-android.apk` 适用于 **Android 7.0+**（API 24），�
 
 若系统提示「未知来源」，请在设置中允许安装未知应用。
 
+本地构建（需 JDK 17、Android SDK 与 Gradle 8.4，配置 `android/local.properties` 指向 SDK）：
+
+```bash
+cd android
+echo "sdk.dir=/path/to/android-sdk" > local.properties
+gradle assembleRelease
+# 产物：android/app/build/outputs/apk/release/app-release.apk
+```
+
 ## Linux x64（amd64）版
 
 `netdiag_1.0.1_amd64.deb` 适用于 Ubuntu 22.04+ / Debian 12+ 的 x86_64 机器：
@@ -108,12 +133,20 @@ sudo apt -f install   # 如提示缺少依赖
 
 - 修复 Linux/Xwayland（GNOME Wayland 会话）桌面下窗口出现**黑框**的问题：Linux 平台改用不透明窗口、零透明边距、禁用依赖透明区的阴影特效，保留自绘标题栏。Windows / Android 版不受影响。
 - 所有平台发行包内统一标注版本号 `1.0.1`。
-- 重新设计优化图标（Win11 Fluent 风格渐变、扫描波纹、多尺寸与 Android 自适应图标）。
+- 重做各平台图标为「雷达核心」设计：超椭圆圆角方形 + 亮蓝→深蓝渐变柔光，白色网络三角拓扑与青色核心置于雷达扫描环内，取代旧版放大镜图标；16-32px 小尺寸自动简化，Android 8+ 使用渐变背景 + 透明前景的自适应图标。
 - 修复 Android 版因端口服务映射数组越界导致的 `ExceptionInInitializerError` 崩溃。
 
 ## 自动构建
 
-`.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并上传到 Release v1.0.1。源码中的 `android/`、`linux/` 与 `linux_icons/` 目录包含完整构建配置与图标资源。
+`.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并覆盖上传到 Release v1.0.1 同名资产。源码中的 `android/`、`linux/` 与 `linux_icons/` 目录包含完整构建配置与图标资源。
+
+- 触发路径：`android/**`、`linux/**`、`linux_icons/**`、`server.py`、`native_app.py`、`VERSION`、`version.txt`、`app.ico`、`make_icon.py` 及工作流文件本身；也可在 Actions 页面手动 `Run workflow`。
+- 流程：`linux-x64` 与 `android` 两个构建 job 并行，完成后由 `publish` job 检出仓库、用 `gh release upload --clobber` 覆盖 `netdiag_<VERSION>_amd64.deb` 与 `NetDiag-android.apk`。
+- GitHub Actions 不含 Windows exe 与 ARM64 deb：Windows exe 用 `build_windows.bat` 本地构建，ARM64 deb 在 ARM64 Linux 上构建后手动上传。
+
+## 排坑说明
+
+从源码生成图标、四平台打包、Linux 运行环境、Android 崩溃修复到 GitHub Actions 发布，所有踩过的坑与解决办法汇总在 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。遇到构建失败、图标不生效、deb 黑框、APK 装不上、版本号不一致等情况，先查这份文档。
 
 ## 版本号说明
 
