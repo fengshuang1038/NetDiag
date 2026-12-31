@@ -3,7 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/linux/debbuild"
-OUT="$ROOT/netdiag_1.0.0_amd64.deb"
+VER="$(tr -d ' \r\n' < "$ROOT/VERSION")"
+OUT="$ROOT/netdiag_${VER}_amd64.deb"
 cd "$ROOT"
 
 rm -rf "$BUILD"
@@ -11,30 +12,28 @@ mkdir -p "$BUILD/DEBIAN" \
          "$BUILD/opt/netdiag" \
          "$BUILD/usr/bin" \
          "$BUILD/usr/share/applications" \
-         "$BUILD/usr/share/icons/hicolor/256x256/apps"
+         "$BUILD/usr/share/doc/netdiag"
 
-# 主程序（由 PyInstaller 在 x64 环境构建）
+for sz in 48 64 128 256; do
+  mkdir -p "$BUILD/usr/share/icons/hicolor/${sz}x${sz}/apps"
+  cp "$ROOT/linux_icons/netdiag-${sz}.png" \
+     "$BUILD/usr/share/icons/hicolor/${sz}x${sz}/apps/netdiag.png"
+done
+
+# 主程序（由 PyInstaller 在 x64 环境构建）与版本号文件
 cp "$ROOT/dist/NetDiag" "$BUILD/opt/netdiag/NetDiag"
 chmod 755 "$BUILD/opt/netdiag/NetDiag"
-
-# 图标（从已有 PNG 缩放到 256）
-QT_QPA_PLATFORM=offscreen python3 - <<'PY'
-from PyQt5 import QtGui
-app = QtGui.QGuiApplication([])
-dst = "linux/debbuild/usr/share/icons/hicolor/256x256/apps/netdiag.png"
-pm = QtGui.QIcon("app.ico").pixmap(256, 256)
-pm.save(dst, "PNG")
-print("icon ->", dst, pm.width(), pm.height())
-PY
+printf '%s\n' "$VER" > "$BUILD/opt/netdiag/VERSION"
+printf 'NetDiag %s\n' "$VER" > "$BUILD/usr/share/doc/netdiag/VERSION"
 
 # 命令入口（构建期目标悬空，不能 chmod）
 ln -s /opt/netdiag/NetDiag "$BUILD/usr/bin/netdiag"
 
-cat > "$BUILD/usr/share/applications/netdiag.desktop" <<'EOF'
+cat > "$BUILD/usr/share/applications/netdiag.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=NetDiag 网络诊断工具
-Comment=IP 存活扫描 / 端口扫描 / 路由追踪 / 大包 Ping / 长 Ping 检测
+Comment=IP 存活扫描 / 端口扫描 / 路由追踪 / 大包 Ping / 长 Ping 检测 (v${VER})
 Exec=/opt/netdiag/NetDiag
 Icon=netdiag
 Terminal=false
@@ -42,15 +41,15 @@ Categories=Network;Utility;
 StartupWMClass=NetDiag
 EOF
 
-cat > "$BUILD/DEBIAN/control" <<'EOF'
+cat > "$BUILD/DEBIAN/control" <<EOF
 Package: netdiag
-Version: 1.0.0
+Version: ${VER}
 Section: net
 Priority: optional
 Architecture: amd64
 Depends: libgl1, libxcb-cursor0, libegl1, libxkbcommon0
 Maintainer: NetDiag <960637311@qq.com>
-Description: Graphical network diagnostic tool (x86_64)
+Description: Graphical network diagnostic tool v${VER} (x86_64)
  IP alive scan, TCP port scan, traceroute, large-packet ping and long-ping
  monitor with a Win11-style PyQt5 interface. Runs standalone without Python.
 EOF

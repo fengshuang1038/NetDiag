@@ -7,8 +7,13 @@ on:
     paths:
       - 'android/**'
       - 'linux/**'
+      - 'linux_icons/**'
       - 'server.py'
       - 'native_app.py'
+      - 'VERSION'
+      - 'version.txt'
+      - 'app.ico'
+      - 'make_icon.py'
       - '.github/workflows/build-platforms.yml'
 
 permissions:
@@ -34,21 +39,23 @@ jobs:
       - name: PyInstaller onefile build
         run: |
           venv/bin/pyinstaller --noconfirm --clean --noconsole --onefile \
-            --name NetDiag --add-data "app.ico:." native_app.py
+            --name NetDiag --add-data "app.ico:." --add-data "VERSION:." native_app.py
 
       - name: Build amd64 deb package
         run: bash linux/build_deb_x64.sh
 
       - name: Verify deb package
         run: |
-          sudo apt-get install -y -qq ./netdiag_1.0.0_amd64.deb
+          VER="$(cat VERSION)"
+          sudo apt-get install -y -qq "./netdiag_${VER}_amd64.deb"
           dpkg -l netdiag | tail -1
+          cat /opt/netdiag/VERSION
           file /opt/netdiag/NetDiag | cut -c1-100
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-deb
-          path: netdiag_1.0.0_amd64.deb
+          path: netdiag_1.0.1_amd64.deb
           if-no-files-found: error
 
   android:
@@ -91,6 +98,7 @@ jobs:
     needs: [linux-x64, android]
     runs-on: ubuntu-22.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -103,7 +111,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload v1.0.0 artifacts/netdiag_1.0.0_amd64.deb --clobber
-          gh release upload v1.0.0 artifacts/NetDiag-android.apk --clobber
+          gh release upload v1.0.1 artifacts/netdiag_1.0.1_amd64.deb --clobber
+          gh release upload v1.0.1 artifacts/NetDiag-android.apk --clobber
           echo "=== Release assets ==="
-          gh release view v1.0.0 --json assets --jq '.assets[].name'
+          gh release view v1.0.1 --json assets --jq '.assets[].name'

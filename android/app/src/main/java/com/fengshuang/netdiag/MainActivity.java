@@ -65,10 +65,31 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                view.evaluateJavascript(versionJs(), null);
                 view.evaluateJavascript(BRIDGE_JS, null);
             }
         });
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** 从 APK 包元数据读取版本号并同步显示到页面。 */
+    private String versionJs() {
+        String ver;
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            ver = "1.0.1";
+        }
+        if (ver == null || ver.isEmpty()) ver = "1.0.1";
+        String label = "v" + ver;
+        return "(function(){"
+            + "var v=" + JSONObject.quote(label) + ";"
+            + "window.NETDIAG_VERSION=v;"
+            + "document.title='NetDiag '+v+' · 网络诊断工具';"
+            + "var e=document.getElementById('app-version');if(e)e.textContent=v;"
+            + "var f=document.querySelector('footer');if(f&&f.textContent.indexOf(v)<0)"
+            + "f.textContent=f.textContent+' · '+v;"
+            + "})();";
     }
 
     @Override

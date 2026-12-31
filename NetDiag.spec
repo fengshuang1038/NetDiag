@@ -5,7 +5,7 @@ a = Analysis(
     ['native_app.py'],
     pathex=[],
     binaries=[],
-    datas=[('app.ico', '.'), ('check.png', '.')],
+    datas=[('app.ico', '.'), ('check.png', '.'), ('VERSION', '.')],
     hiddenimports=['selectors'],
     hookspath=[],
     hooksconfig={},

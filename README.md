@@ -1,5 +1,7 @@
 # NetDiag 网络诊断工具（原生桌面版）
 
+**当前版本：v1.0.1**（Windows / Linux x64 / Linux ARM64 / Android 四平台发行包均内置版本号）
+
 **纯原生 Qt 桌面软件**，包含 IP 存活扫描、端口扫描、路由追踪三大功能。双击即打开应用窗口，不依赖任何浏览器内核，**兼容旧版 Windows 10**。界面采用 **Windows 11 Fluent 风格**：圆角无边框窗口、自绘标题栏、左侧导航栏、卡片式布局、Segoe UI 字体与系统蓝色强调色。
 
 > 请仅对你有权测试的网络或主机使用本工具。
@@ -54,8 +56,8 @@ python native_app.py
 - `dist\NetDiag.exe` — 纯原生单文件程序（旧版 Win10 可用）
 - `native_app.py` — 原生 Qt 界面入口（含 Win11 风格导航、指标胶囊、停止控制）
 - `server.py` — 扫描与指纹识别逻辑
-- `app.ico` / `icon_preview.png` — 软件图标及预览
-- `make_icon.py` / `version.txt` — 图标生成脚本 / exe 版本信息
+- `app.ico` / `icon_preview.png` / `linux_icons/` — 各平台软件图标及预览
+- `make_icon.py` / `VERSION` / `version.txt` — 图标生成脚本 / 统一版本号 / Windows exe 版本资源
 - `build_windows.bat` / `start.bat` — 打包脚本 / 源码启动脚本
 - `desktop.py` / `index.html` — 旧版（WebView 方案）源码，保留备查，不再用于打包
 
@@ -68,14 +70,50 @@ sudo apt install python3-pyqt5 python3-venv
 python3 -m venv --system-site-packages venv
 venv/bin/pip install pyinstaller
 pyinstaller --noconfirm --noconsole --onefile --name NetDiag \
-  --add-data "app.ico:." native_app.py
+  --add-data "app.ico:." --add-data "VERSION:." native_app.py
 ```
 
 或直接使用 deb 安装包（见 Releases）：
 
 ```bash
-sudo dpkg -i netdiag_1.0.0_arm64.deb
+sudo dpkg -i netdiag_1.0.1_arm64.deb
 # 应用菜单搜索 NetDiag，或终端运行 netdiag
 ```
 
-安装内容：`/opt/netdiag/NetDiag` 主程序、`/usr/bin/netdiag` 命令行入口、应用菜单与图标。卸载：`sudo apt remove netdiag`。
+安装内容：`/opt/netdiag/NetDiag` 主程序、`/opt/netdiag/VERSION` 版本文件、`/usr/bin/netdiag` 命令行入口、应用菜单与图标。卸载：`sudo apt remove netdiag`。
+
+## Android 版
+
+Release 中的 `NetDiag-android.apk` 适用于 **Android 7.0+**（API 24），无需 root：
+
+- 复用桌面版界面（WebView），扫描由 Java 原生引擎执行
+- 支持 IP 存活扫描、端口扫描、路由追踪、大包 Ping、长 Ping 检测五个功能
+- 版本号（versionName 1.0.1 / versionCode 2）同时显示在标题与页脚
+- 已签名（APK Signature Scheme v2/v3），下载后直接安装即可
+
+若系统提示「未知来源」，请在设置中允许安装未知应用。
+
+## Linux x64（amd64）版
+
+`netdiag_1.0.1_amd64.deb` 适用于 Ubuntu 22.04+ / Debian 12+ 的 x86_64 机器：
+
+```bash
+sudo dpkg -i netdiag_1.0.1_amd64.deb
+sudo apt -f install   # 如提示缺少依赖
+```
+
+安装后终端运行 `netdiag`，或在应用菜单搜索「NetDiag」。卸载：`sudo apt remove netdiag`。
+
+## 自动构建
+
+`.github/workflows/build-platforms.yml` 会在推送相关源码时自动构建 Android APK 与 Linux x64 deb，并上传到 Release v1.0.1。源码中的 `android/`、`linux/` 与 `linux_icons/` 目录包含完整构建配置与图标资源。
+
+## 版本号说明
+
+统一版本源文件为 `VERSION`（当前 `1.0.1`），各发行包中均可查到版本号：
+
+| 平台 | 版本号位置 |
+|---|---|
+| Windows `NetDiag.exe` | 文件属性「产品版本/文件版本」、窗口标题栏与「关于」对话框、内置 `VERSION` 文件 |
+| Linux deb（amd64 / arm64） | `dpkg -l netdiag` 版本、`/opt/netdiag/VERSION`、窗口标题栏与「关于」对话框 |
+| Android APK | 系统应用信息 `versionName=1.0.1 / versionCode=2`、页面标题与页脚 |

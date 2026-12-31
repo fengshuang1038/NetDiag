@@ -39,6 +39,20 @@ sys.path.insert(0, str(BASE_DIR))
 import server  # noqa: E402  复用扫描逻辑
 
 
+def _load_version() -> str:
+    """从包内 VERSION 文件读取版本号，缺省与发行版本保持一致。"""
+    try:
+        value = (BASE_DIR / "VERSION").read_text(encoding="utf-8").strip()
+        if value:
+            return value
+    except OSError:
+        pass
+    return "1.0.1"
+
+
+APP_VERSION = _load_version()
+
+
 # ----------------------------- 后台线程 -----------------------------
 class ScanWorker(QThread):
     """在后台执行扫描，避免阻塞界面。progress 信号用于实时回传单项结果。
@@ -163,6 +177,24 @@ class NavButton(QPushButton):
         p.restore()
 
 
+def show_about(parent=None):
+    """显示版本与功能说明。"""
+    QMessageBox.information(
+        parent,
+        "关于 NetDiag",
+        f"NetDiag 网络诊断工具\n版本：v{APP_VERSION}\n\n"
+        "功能：IP 存活扫描、TCP 端口扫描、路由追踪、大包 Ping 检测、长 Ping 存活检测。\n"
+        "请仅在授权网络内使用。",
+    )
+
+
+class _VersionLabel(QLabel):
+    """可点击的版本标签。"""
+
+    def mousePressEvent(self, event):
+        show_about(self.window())
+
+
 # ----------------------------- 自绘标题栏 -----------------------------
 class TitleBar(QFrame):
     """Win11 风格标题栏：左侧图标+标题，右侧最小化/最大化/关闭，支持拖动与双击最大化。"""
@@ -189,6 +221,12 @@ class TitleBar(QFrame):
         title.setObjectName("apptitle")
         title.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         layout.addWidget(title)
+
+        ver = _VersionLabel(f"v{APP_VERSION}")
+        ver.setObjectName("appversion")
+        ver.setToolTip("点击查看详情")
+        ver.setCursor(QCursor(Qt.PointingHandCursor))
+        layout.addWidget(ver)
         layout.addStretch()
 
         self.min_btn = QPushButton("−")
@@ -464,7 +502,7 @@ def copy_table(table: QTableWidget, parent):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("NetDiag 网络诊断工具")
+        self.setWindowTitle(f"NetDiag 网络诊断工具 v{APP_VERSION}")
         self.setMinimumSize(1024, 700)
         self.resize(1200, 840)
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowSystemMenuHint)
@@ -490,6 +528,8 @@ class MainWindow(QMainWindow):
                               border-top-left-radius: 10px; border-top-right-radius: 10px; }
             QFrame#container[maximized="true"] QFrame#titlebar { border-radius: 0px; }
             QLabel#apptitle { font-size: 11pt; font-weight: 600; color: #1B1B1B; }
+            QLabel#appversion { font-size: 8.5pt; color: #8A8A8A; padding: 0 4px; }
+            QLabel#appversion:hover { color: #0078D4; }
             QPushButton#win_min, QPushButton#win_max, QPushButton#win_close {
                 background: transparent; border: none; font-family: 'Segoe UI';
                 font-size: 17px; color: #1B1B1B; }
@@ -1281,6 +1321,7 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName("NetDiag")
+    app.setApplicationVersion(APP_VERSION)
     font = QFont("Segoe UI", 10)
     app.setFont(font)
     window = MainWindow()

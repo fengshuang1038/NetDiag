@@ -31,7 +31,7 @@ if exist dist rmdir /s /q dist
 if exist NetDiag.spec del /f /q NetDiag.spec
 
 echo [3/4] Building native GUI exe (Qt, no browser, no console)...
-python -m PyInstaller --noconfirm --clean --onefile --noconsole --name NetDiag --icon app.ico --version-file version.txt --add-data "app.ico;." --add-data "check.png;." --hidden-import selectors native_app.py
+python -m PyInstaller --noconfirm --clean --onefile --noconsole --name NetDiag --icon app.ico --version-file version.txt --add-data "app.ico;." --add-data "check.png;." --add-data "VERSION;." --hidden-import selectors native_app.py
 if errorlevel 1 goto :fail
 
 echo [4/4] Verifying output...

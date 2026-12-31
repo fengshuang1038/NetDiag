@@ -48,17 +48,63 @@ final class Scanner {
 
     private static final Map<Integer, String> SERVICES = new HashMap<>();
     static {
-        int[] ports = {21,22,23,25,53,80,110,123,135,139,143,161,389,443,445,465,587,631,636,
-                873,993,995,1080,1194,1433,1521,1723,1883,1900,2049,2375,3128,3306,3389,3690,
-                5060,5432,5601,5900,5984,6379,6443,6667,7001,8000,8080,8081,8088,8443,8888,
-                9000,9090,9092,9200,9418,11211,27017};
-        String[] names = {"FTP","SSH","Telnet","SMTP","DNS","HTTP","POP3","NTP","MSRPC","NetBIOS",
-                "IMAP","SNMP","LDAP","HTTPS","SMB","SMTPS","Submission","IPP","LDAPS","rsync",
-                "IMAPS","POP3S","SOCKS","OpenVPN","MSSQL","Oracle","PPTP","MQTT","UPnP","NFS",
-                "Docker","Proxy","MySQL","RDP","Git","SIP","PostgreSQL","Kibana","VNC","CouchDB",
-                "Redis","Kubernetes","IRC","Web","HTTP-Alt","HTTP-Alt","Tomcat","HTTPS-Alt",
-                "Web","HTTP","Kafka","Elasticsearch","Git","Memcached","MongoDB"};
-        for (int i = 0; i < ports.length; i++) SERVICES.put(ports[i], names[i]);
+        SERVICES.put(21, "FTP");
+        SERVICES.put(22, "SSH");
+        SERVICES.put(23, "Telnet");
+        SERVICES.put(25, "SMTP");
+        SERVICES.put(53, "DNS");
+        SERVICES.put(80, "HTTP");
+        SERVICES.put(110, "POP3");
+        SERVICES.put(123, "NTP");
+        SERVICES.put(135, "MSRPC");
+        SERVICES.put(139, "NetBIOS");
+        SERVICES.put(143, "IMAP");
+        SERVICES.put(161, "SNMP");
+        SERVICES.put(389, "LDAP");
+        SERVICES.put(443, "HTTPS");
+        SERVICES.put(445, "SMB");
+        SERVICES.put(465, "SMTPS");
+        SERVICES.put(587, "Submission");
+        SERVICES.put(631, "IPP");
+        SERVICES.put(636, "LDAPS");
+        SERVICES.put(873, "rsync");
+        SERVICES.put(993, "IMAPS");
+        SERVICES.put(995, "POP3S");
+        SERVICES.put(1080, "SOCKS");
+        SERVICES.put(1194, "OpenVPN");
+        SERVICES.put(1433, "MSSQL");
+        SERVICES.put(1521, "Oracle");
+        SERVICES.put(1723, "PPTP");
+        SERVICES.put(1883, "MQTT");
+        SERVICES.put(1900, "UPnP");
+        SERVICES.put(2049, "NFS");
+        SERVICES.put(2375, "Docker");
+        SERVICES.put(3128, "Proxy");
+        SERVICES.put(3306, "MySQL");
+        SERVICES.put(3389, "RDP");
+        SERVICES.put(3690, "Git");
+        SERVICES.put(5060, "SIP");
+        SERVICES.put(5432, "PostgreSQL");
+        SERVICES.put(5601, "Kibana");
+        SERVICES.put(5900, "VNC");
+        SERVICES.put(5984, "CouchDB");
+        SERVICES.put(6379, "Redis");
+        SERVICES.put(6443, "Kubernetes");
+        SERVICES.put(6667, "IRC");
+        SERVICES.put(7001, "WebLogic");
+        SERVICES.put(8000, "HTTP-Alt");
+        SERVICES.put(8080, "HTTP");
+        SERVICES.put(8081, "HTTP-Alt");
+        SERVICES.put(8088, "Tomcat");
+        SERVICES.put(8443, "HTTPS");
+        SERVICES.put(8888, "HTTP");
+        SERVICES.put(9000, "HTTP-Alt");
+        SERVICES.put(9090, "HTTP-Alt");
+        SERVICES.put(9092, "Kafka");
+        SERVICES.put(9200, "Elasticsearch");
+        SERVICES.put(9418, "Git");
+        SERVICES.put(11211, "Memcached");
+        SERVICES.put(27017, "MongoDB");
     }
 
     // ---------------------------------------------------------------- 工具方法
