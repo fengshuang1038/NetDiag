@@ -1,178 +1,178 @@
 #!/usr/bin/env python3
-"""生成 NetDiag 全套平台图标（Win11 Fluent 风格 v2）。
+"""生成 NetDiag 全套平台图标（v3：雷达核心 / Radar Mesh）。
 
-设计：亮蓝→深蓝对角渐变圆角方形 + 顶部柔光与内描边 + 放大镜 + 镜片内网络节点
-与扫描波纹；小尺寸自动简化以保证清晰度。
+设计：超椭圆圆角方形 + 亮蓝→深蓝对角渐变 + 顶部青色柔光 + 内高光描边；
+主体为白色网络三角拓扑（中心青色核心）与带扫描亮段的雷达环，
+表达 IP 存活扫描、端口探测、路由追踪与 Ping 诊断。
+小尺寸自动简化元素，Android 8+ 使用自适应图标（渐变背景 + 透明前景）。
 
 输出：
   - app.ico                                    Windows 多尺寸图标
   - icon_preview.png                           512px 预览
   - linux_icons/netdiag-{48,64,128,256}.png    Linux hicolor 图标
   - android/app/src/main/res/...               Android 各密度 + 自适应图标
-仅依赖 Pillow。
+仅依赖 Pillow 与 NumPy。
 """
 
 from pathlib import Path
 import math
-from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+from PIL import Image, ImageDraw
 
 BASE = Path(__file__).resolve().parent
 RES = BASE / "android" / "app" / "src" / "main" / "res"
+SS = 4  # 超采样倍率
 
 
-def lerp(a, b, t):
-    t = max(0.0, min(1.0, t))
-    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+def squircle(size, n=4.3):
+    """超椭圆遮罩（Win11 / 现代移动端的平滑圆角方形）。"""
+    big = size * SS
+    y, x = np.mgrid[0:big, 0:big].astype(np.float32)
+    c = (big - 1) / 2.0
+    a = big * 0.496
+    d = (np.abs(x - c) / a) ** n + (np.abs(y - c) / a) ** n
+    alpha = np.clip((1.0 - d) * (a / n) + 0.5, 0.0, 1.0)
+    return Image.fromarray((alpha * 255).astype(np.uint8), "L")
 
 
-def rounded_mask(size, radius, supersample=2):
-    big = size * supersample
-    m = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(m).rounded_rectangle(
-        [0, 0, big - 1, big - 1], radius=int(radius * supersample), fill=255
-    )
-    return m.resize((size, size), Image.LANCZOS)
+def gradient(size, stops, glows=(), vignette=0.0):
+    """对角多段渐变 + 径向柔光 + 底部暗角。"""
+    big = size * SS
+    yy, xx = np.mgrid[0:big, 0:big].astype(np.float32) / max(1, big - 1)
+    t = np.clip(xx * 0.42 + yy * 0.58, 0.0, 1.0)
+    rgb = np.zeros((big, big, 3), np.float32)
+    for i in range(len(stops) - 1):
+        p0, c0 = stops[i]
+        p1, c1 = stops[i + 1]
+        m = (t >= p0) & (t <= p1)
+        local = np.clip((t[m] - p0) / max(1e-6, p1 - p0), 0.0, 1.0)[..., None]
+        rgb[m] = np.array(c0, np.float32) * (1 - local) + np.array(c1, np.float32) * local
+    rgb[t < stops[0][0]] = stops[0][1]
+    rgb[t > stops[-1][0]] = stops[-1][1]
+
+    for gx, gy, gr, color, strength in glows:
+        g = np.exp(-((xx - gx) ** 2 + (yy - gy) ** 2) / (2 * gr * gr)) * strength
+        rgb = rgb * (1 - g[..., None]) + np.array(color, np.float32) * g[..., None]
+
+    if vignette:
+        v = np.clip((yy - 0.55) / 0.45, 0, 1) ** 1.6 * vignette
+        rgb = rgb * (1 - v[..., None])
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
 
 def background(size, simple=False):
-    """圆角方形渐变背景，带顶部柔光、底部暗角与内描边。"""
-    top = (12, 148, 246)
-    mid = (0, 116, 224)
-    bot = (0, 74, 160)
-    grad = Image.new("RGBA", (size, size))
-    gd = ImageDraw.Draw(grad)
-    span = max(1, size - 1)
-    for y in range(size):
-        ty = y / span
-        c = lerp(top, mid, ty / 0.55) if ty < 0.55 else lerp(mid, bot, (ty - 0.55) / 0.45)
-        gd.line([(0, y), (size - 1, y)], fill=c + (255,))
+    """带超椭圆遮罩与高光内描边的渐变底板。"""
+    big = size * SS
+    grad = gradient(
+        size,
+        [(0.0, (24, 130, 255)), (0.55, (14, 88, 214)), (1.0, (8, 48, 132))],
+        glows=[(0.22, 0.16, 0.34, (120, 225, 255), 0.32),
+               (0.82, 0.88, 0.36, (0, 20, 80), 0.30)],
+        vignette=0.12,
+    )
+    mask = squircle(size)
+    out = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    out.paste(grad, (0, 0), mask)
 
-    if not simple:
-        glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        ImageDraw.Draw(glow).ellipse(
-            [-int(size * 0.28), -int(size * 0.38), int(size * 0.72), int(size * 0.72)],
-            fill=(190, 232, 255, 62),
-        )
-        glow = glow.filter(ImageFilter.GaussianBlur(size * 0.055))
-        grad = Image.alpha_composite(grad, glow)
-        shade = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(shade)
-        for y in range(int(size * 0.62), size):
-            t = (y - size * 0.62) / (size * 0.38)
-            sd.line([(0, y), (size - 1, y)], fill=(0, 30, 90, int(48 * t)))
-        grad = Image.alpha_composite(grad, shade)
-
-    radius = int(size * 0.225)
-    mask = rounded_mask(size, radius)
-    bg = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    bg.paste(grad, (0, 0), mask)
-
-    if not simple and size >= 96:
-        border = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        ImageDraw.Draw(border).rounded_rectangle(
-            [2, 2, size - 3, size - 3],
-            radius=max(1, radius - 2),
-            outline=(255, 255, 255, 72),
-            width=max(2, int(size * 0.006)),
-        )
-        border.putalpha(Image.composite(border.getchannel("A"), Image.new("L", (size, size), 0), mask))
-        bg = Image.alpha_composite(bg, border)
-    return bg
+    if not simple and size >= 48:
+        pad = max(2, int(big * 0.006))
+        inner = squircle(size - pad * 2 / SS)
+        inner_full = Image.new("L", (big, big), 0)
+        inner_full.paste(inner, (pad, pad))
+        ring = Image.new("L", (big, big), 0)
+        ring.paste(255, (0, 0), mask)
+        rim_a = np.clip(np.asarray(ring, np.int16) - np.asarray(inner_full, np.int16),
+                        0, 255).astype(np.float32) * 0.28
+        rim = Image.new("RGBA", (big, big), (255, 255, 255, 255))
+        rim.putalpha(Image.fromarray(rim_a.astype(np.uint8), "L"))
+        out = Image.alpha_composite(out, rim)
+    return out
 
 
-def draw_foreground(canvas, simple=False):
-    """在给定画布上绘制放大镜 + 网络节点，坐标以画布尺寸比例计算。"""
-    size = canvas.width
+def _circle(d, x, y, r, **kw):
+    d.ellipse([x - r, y - r, x + r, y + r], **kw)
+
+
+def _layer(img, fn):
+    ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    fn(ImageDraw.Draw(ov))
+    return Image.alpha_composite(img, ov)
+
+
+def draw_foreground(canvas, size, simple=False):
+    """在 super-sampled 画布上绘制雷达环 + 网络三角拓扑（透明底亦可）。"""
+    big = size * SS
+    P = lambda v: v * big
     img = canvas.convert("RGBA")
-    white = (255, 255, 255, 255)
+    W = (255, 255, 255, 255)
+    CYAN = (125, 240, 255, 255)
 
-    def blend(draw_fn):
-        """半透明元素在独立图层绘制后合成，避免覆盖底层像素。"""
-        nonlocal img
-        layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        draw_fn(ImageDraw.Draw(layer))
-        img = Image.alpha_composite(img, layer)
+    cx, cy = P(0.5), P(0.5)
+    rr = P(0.345)
+    lw = max(2, int(P(0.032 if simple else 0.026)))
 
-    d = ImageDraw.Draw(img)
-    cx, cy = size * 0.445, size * 0.415
-    r = size * 0.205
-    ring_w = max(2, int(size * (0.042 if simple else 0.036)))
+    if not simple and size >= 48:
+        def radar_shadow(sd):
+            sd.arc([cx - rr + P(0.008), cy - rr + P(0.010),
+                    cx + rr + P(0.008), cy + rr + P(0.010)],
+                   start=62, end=338, fill=(2, 24, 78, 80), width=lw)
+        img = _layer(img, radar_shadow)
 
-    a = math.radians(45)
-    hx0 = cx + r * math.cos(a) - size * 0.008
-    hy0 = cy + r * math.sin(a) - size * 0.008
-    hx1 = cx + size * 0.245
-    hy1 = cy + size * 0.245
-    hw = int(size * 0.062)
+    def radar(sd):
+        sd.arc([cx - rr, cy - rr, cx + rr, cy + rr],
+               start=62, end=338, fill=(255, 255, 255, 205), width=lw)
+        if not simple and size >= 48:
+            for i in range(26):
+                a0 = -22 + i * 3.2
+                alpha = int(60 + 195 * (i / 25.0))
+                sd.arc([cx - rr, cy - rr, cx + rr, cy + rr],
+                       start=a0, end=a0 + 3.8, fill=(140, 245, 255, alpha),
+                       width=max(2, int(lw * 0.85)))
+            a = math.radians(58)
+            hx, hy = cx + rr * math.cos(a), cy + rr * math.sin(a)
+            _circle(sd, hx, hy, P(0.036), fill=(165, 250, 255, 115))
+            _circle(sd, hx, hy, P(0.020), fill=CYAN)
+    img = _layer(img, radar)
 
-    if not simple and size >= 128:
-        off = max(1, int(size * 0.008))
-        def shadow_handle(sd):
-            sd.line([(hx0 + off, hy0 + off), (hx1 + off, hy1 + off)],
-                    fill=(0, 40, 100, 70), width=hw)
-            sd.ellipse([hx1 + off - hw / 2, hy1 + off - hw / 2,
-                        hx1 + off + hw / 2, hy1 + off + hw / 2], fill=(0, 40, 100, 70))
-        blend(shadow_handle)
-        def glass(sd):
-            sd.ellipse([cx - r + ring_w, cy - r + ring_w, cx + r - ring_w, cy + r - ring_w],
-                       fill=(255, 255, 255, 52))
-        blend(glass)
-        off2 = max(1, int(size * 0.006))
-        def shadow_ring(sd):
-            sd.ellipse([cx - r + off2, cy - r + off2, cx + r + off2, cy + r + off2],
-                       outline=(0, 45, 110, 65), width=ring_w)
-        blend(shadow_ring)
+    nodes = []
+    for ang in (-90, 30, 150):
+        a = math.radians(ang)
+        nodes.append((cx + P(0.185) * math.cos(a), cy + P(0.185) * math.sin(a)))
 
-    d = ImageDraw.Draw(img)
-    cap = hw / 2
-    d.line([(hx0, hy0), (hx1, hy1)], fill=white, width=hw)
-    for px, py in ((hx0, hy0), (hx1, hy1)):
-        d.ellipse([px - cap, py - cap, px + cap, py + cap], fill=white)
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=white, width=ring_w)
-    d = ImageDraw.Draw(img)
+    def mesh(sd):
+        if not simple and size >= 48:
+            for i in range(3):
+                sd.line([nodes[i], nodes[(i + 1) % 3]],
+                        fill=(255, 255, 255, 105), width=max(2, int(P(0.012))))
+        for nx, ny in nodes:
+            sd.line([(cx, cy), (nx, ny)], fill=W,
+                    width=max(2, int(P(0.022 if simple else 0.020))))
+    img = _layer(img, mesh)
 
-    if not simple and size >= 192:
-        wr = r + size * 0.055
-        def waves(sd):
-            for i, alpha in enumerate((150, 90)):
-                rr = wr + i * size * 0.045
-                sd.arc([cx - rr, cy - rr, cx + rr, cy + rr], start=188, end=262,
-                       fill=(255, 255, 255, alpha), width=max(2, int(size * 0.010)))
-        blend(waves)
-
-    node_r = size * (0.039 if simple else 0.032)
-    nodes = [
-        (cx - size * 0.075, cy - size * 0.058),
-        (cx + size * 0.078, cy - size * 0.028),
-        (cx + size * 0.004, cy + size * 0.082),
-    ]
-    line_w = max(2, int(size * (0.020 if simple else 0.014)))
-    if not simple and size >= 128:
-        def halos(sd):
-            hr = node_r * 1.9
-            for nx, ny in nodes:
-                sd.ellipse([nx - hr, ny - hr, nx + hr, ny + hr], fill=(255, 255, 255, 62))
-        blend(halos)
-    def links(sd):
-        for i in range(len(nodes)):
-            for j in range(i + 1, len(nodes)):
-                sd.line([nodes[i], nodes[j]], fill=(255, 255, 255, 235), width=line_w)
-    blend(links)
-    d = ImageDraw.Draw(img)
-    for nx, ny in nodes:
-        d.ellipse([nx - node_r, ny - node_r, nx + node_r, ny + node_r], fill=white)
-    return img
+    def dots(sd):
+        for nx, ny in nodes:
+            _circle(sd, nx, ny, P(0.047 if simple else 0.045), fill=W)
+        if not simple and size >= 48:
+            _circle(sd, cx, cy, P(0.075), fill=(255, 255, 255, 95))
+            _circle(sd, cx, cy, P(0.055), fill=(165, 246, 255, 255))
+            _circle(sd, cx, cy, P(0.022), fill=W)
+        else:
+            _circle(sd, cx, cy, P(0.058), fill=(165, 246, 255, 255))
+    img = _layer(img, dots)
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def render(size, simple=False):
-    return draw_foreground(background(size, simple=simple), simple=simple)
+    return draw_foreground(background(size, simple=simple), size, simple=simple)
 
 
 def render_adaptive_foreground(size=512):
-    """Android 自适应图标前景：透明背景，主体居中且位于安全区内。"""
+    """Android 自适应图标前景：透明底，主体在安全区内。"""
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    inner = render(int(size * 0.62), simple=False)
-    canvas.alpha_composite(inner, ((size - inner.width) // 2, (size - inner.height) // 2))
+    inner_size = int(size * 0.72)
+    inner = Image.new("RGBA", (inner_size * SS, inner_size * SS), (0, 0, 0, 0))
+    fg = draw_foreground(inner, inner_size, simple=False)
+    canvas.alpha_composite(fg, ((size - inner_size) // 2, (size - inner_size) // 2))
     return canvas
 
 
@@ -181,14 +181,14 @@ def save_android_icons():
     for density, px in densities.items():
         folder = RES / f"mipmap-{density}"
         folder.mkdir(parents=True, exist_ok=True)
-        render(px, simple=(px <= 72)).save(folder / "ic_launcher.png", "PNG")
+        render(px, simple=(px <= 48)).save(folder / "ic_launcher.png", "PNG")
 
     anydpi = RES / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)
     xml = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-        '    <background android:drawable="@color/ic_launcher_background"/>\n'
+        '    <background android:drawable="@drawable/ic_launcher_background"/>\n'
         '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
         '</adaptive-icon>\n'
     )
@@ -198,13 +198,23 @@ def save_android_icons():
     drawable = RES / "drawable"
     drawable.mkdir(parents=True, exist_ok=True)
     render_adaptive_foreground(512).save(drawable / "ic_launcher_foreground.png", "PNG")
+    (drawable / "ic_launcher_background.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<shape xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <gradient\n'
+        '        android:angle="135"\n'
+        '        android:startColor="#1882FF"\n'
+        '        android:centerColor="#0E58D6"\n'
+        '        android:endColor="#083084"\n'
+        '        android:type="linear"/>\n'
+        '</shape>\n', encoding="utf-8")
 
     values = RES / "values"
     values.mkdir(parents=True, exist_ok=True)
     (values / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<resources>\n'
-        '    <color name="ic_launcher_background">#0078D4</color>\n'
+        '    <color name="ic_launcher_background">#0E58D6</color>\n'
         '</resources>\n', encoding="utf-8")
 
 
